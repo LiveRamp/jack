@@ -41,6 +41,16 @@ databases:
     ignored_tables:
       table_1
       table_2
+    # Columns to be ignored, as whitespace-separated table.column entries
+    # (a plain string, like ignored_tables, not a YAML list). No field,
+    # getter/setter, create() argument or SQL column is generated for them,
+    # so Jack never reads or writes them. Use it for columns the database
+    # maintains itself, e.g. a MySQL generated column, which rejects any
+    # explicit value. Entries matching no column print a warning. Do not
+    # list a column that an association uses as its foreign key.
+    ignored_columns:
+      table_1.column_1
+      table_2.column_2
   -
     root_namespace: com.rapleaf.jack.test_project.database_2
     db_name: Database2

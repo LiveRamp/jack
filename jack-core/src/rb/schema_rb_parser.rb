@@ -218,8 +218,18 @@ module ActiveRecord
 end
 
 class SchemaRbParser
-  def self.parse(schema_rb, ignored_tables = [])
+  # ignored_columns is a list of "table.column" entries. Those columns are dropped right after the schema is loaded,
+  # before any ModelDefn/FieldDefn exists, so no code (field, getter/setter, create() argument, SQL column) is generated
+  # for them. Meant for columns the database maintains itself, e.g. MySQL generated columns.
+  def self.parse(schema_rb, ignored_tables = [], ignored_columns = [])
     load schema_rb
+    all_columns = $schema.tables.flat_map { |t| t.columns.map { |c| "#{t.name}.#{c.name}" } }
+    ignored_columns.each do |entry|
+      puts "Warning: ignored_columns entry #{entry} does not match any column in the schema" unless all_columns.include?(entry)
+    end
+    $schema.tables.each do |t|
+      t.columns.reject! { |c| ignored_columns.include?("#{t.name}.#{c.name}") }
+    end
     defns = $schema.tables.map(&:to_model_defn).compact.reject { |x| ignored_tables.include?(x.table_name) }
     [defns, $schema.version.to_s]
   end
