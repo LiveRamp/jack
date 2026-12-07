@@ -25,6 +25,53 @@ describe SchemaRbParser do
     end
   end
 
+  describe 'ignored columns' do
+    before(:context) do
+      @schema_file = File.expand_path('../../test_project/database_1/db/schema.rb', __FILE__)
+      @models_without, _ = SchemaRbParser.parse(@schema_file, ['profiles'], ['users.some_date', 'users.bio'])
+      @user_without = @models_without.select { |m| m.table_name == 'users' }.first
+      @user_with = @models.select { |m| m.table_name == 'users' }.first
+    end
+
+    it 'does not generate fields for ignored columns' do
+      # guard: the columns really exist when nothing is ignored, so the checks below cannot pass vacuously
+      expect(@user_with.fields.map(&:name)).to include('some_date', 'bio')
+
+      names = @user_without.fields.map(&:name)
+      expect(names).not_to include('some_date')
+      expect(names).not_to include('bio')
+    end
+
+    it 'keeps every other column of that table, in the same order' do
+      expect(@user_without.fields.map(&:name)).to eq(@user_with.fields.map(&:name) - ['some_date', 'bio'])
+    end
+
+    it 'numbers the remaining fields without gaps' do
+      expect(@user_without.fields.size).to eq(@user_with.fields.size - 2)
+      expect(@user_without.fields.map(&:ordinal)).to eq((0...@user_without.fields.size).to_a)
+    end
+
+    it 'leaves other tables untouched' do
+      others = lambda { |models| models.reject { |m| m.table_name == 'users' }.map { |m| [m.table_name, m.fields.map(&:name)] } }
+      expect(others.call(@models_without)).to eq others.call(@models)
+    end
+
+    it 'warns about an entry that matches no column' do
+      expect { SchemaRbParser.parse(@schema_file, ['profiles'], ['users.not_a_column']) }
+        .to output(/ignored_columns entry users\.not_a_column does not match any column/).to_stdout
+    end
+
+    it 'does not warn when every entry matches a column' do
+      expect { SchemaRbParser.parse(@schema_file, ['profiles'], ['users.some_date', 'users.bio']) }
+        .not_to output(/ignored_columns/).to_stdout
+    end
+
+    it 'can be combined with ignored tables, and still drops the ignored table' do
+      models, _ = SchemaRbParser.parse(@schema_file, ['users'], ['users.bio'])
+      expect(models.select { |m| m.table_name == 'users' }).to be_empty
+    end
+  end
+
   describe 'user model' do
     before(:context) do
       @user = @models.select{|m| m.table_name == 'users' }.first
