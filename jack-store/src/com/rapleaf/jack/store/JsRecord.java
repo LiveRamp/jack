@@ -210,7 +210,7 @@ public class JsRecord implements ValueContainer<JsRecord> {
   }
 
   private JsonObject checkAndGetJson(String key) {
-    Preconditions.checkArgument(types.get(key).category.equals(ValueType.Category.JSON), "%s is expected to be a json, it it actually is a %s", key, types.get(key));
+    Preconditions.checkArgument(types.get(key).category.equals(ValueType.Category.JSON), "%s is expected to be a json, but it actually is a %s", key, types.get(key));
     return (JsonObject)values.get(key);
   }
 
